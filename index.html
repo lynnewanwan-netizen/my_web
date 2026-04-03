@@ -1,0 +1,1192 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>一周三补营养食谱（Demo）</title>
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --panel: #ffffff;
+      --panel-header: #eef2ff;
+      --panel-edit: #ecfdf3;
+      --panel-catalog: #fefce8;
+      --muted: #6b7280;
+      --text: #111827;
+      --border: rgba(15,23,42,.08);
+      --chip: #e5e7eb;
+      --chip-alt: #dbeafe;
+      --chip-alt2: #fee2e2;
+      --accent: #2563eb;
+      --danger: #dc2626;
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: var(--bg);
+      color: var(--text);
+    }
+    .phone {
+      max-width: 430px;
+      margin: 0 auto;
+      padding: 12px 12px 28px;
+    }
+    .title {
+      text-align: center;
+      font-weight: 800;
+      padding: 10px 0 14px;
+      letter-spacing: .2px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .panel.header-panel { background: var(--panel-header); }
+    .panel.edit-panel { background: var(--panel-edit); }
+    .panel.catalog-panel { background: var(--panel-catalog); }
+    .panel.actions-panel { background: #eef2f7; }
+    .section-label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .calendar {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .day-group {
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .day-group.active {
+      background: rgba(37,99,235,.05);
+      border: 1px solid rgba(37,99,235,.25);
+    }
+    .day-name {
+      font-weight: 800;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .day-name .current {
+      color: #2563eb;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid rgba(37,99,235,.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(37,99,235,.08);
+    }
+    .day-meals {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 2px;
+    }
+    .day-meal {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      background: rgba(15,23,42,.02);
+      border: 1px solid rgba(15,23,42,.06);
+      font-size: 13px;
+    }
+    .day-meal.active {
+      border-color: rgba(37,99,235,.5);
+      background: rgba(37,99,235,.06);
+    }
+    .day-meal-title {
+      font-weight: 700;
+      margin-right: 8px;
+    }
+    .day-meal-summary {
+      flex: 1;
+      text-align: right;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meal-pill {
+      flex: 1;
+      text-align: center;
+      padding: 8px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.04);
+      user-select: none;
+      touch-action: manipulation;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .meal-pill.active {
+      border-color: rgba(99,179,255,.55);
+      background: rgba(99,179,255,.12);
+      box-shadow: 0 0 0 1px rgba(99,179,255,.12) inset;
+    }
+    .current-edit {
+      font-weight: 900;
+      font-size: 15px;
+    }
+
+    .chip-wrap {
+      display: block;
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: nowrap;
+      padding-bottom: 2px;
+    }
+    .chip-row {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.15);
+      background: var(--chip);
+      font-weight: 800;
+      font-size: 13px;
+      user-select: none;
+      touch-action: none; /* 允许指针拖拽接管 */
+      cursor: grab;
+      transition: transform .08s ease, background .12s ease, border-color .12s ease;
+    }
+    .chip:active { cursor: grabbing; }
+    .chip.meal-chip { background: #e0f2fe; border-color: rgba(37,99,235,.35); }
+    .chip.catalog-chip {
+      background: var(--chip-alt);
+      border-color: rgba(15,23,42,.12);
+    }
+    /* 相邻食材不同底色：奇数/偶数交替 */
+    .catalog-grid .chip-row .chip.catalog-chip:nth-child(odd) {
+      background: var(--chip-alt);
+    }
+    .catalog-grid .chip-row .chip.catalog-chip:nth-child(even) {
+      background: var(--chip-alt2);
+    }
+    .chip.dragging { opacity: .35; transform: scale(.98); }
+    .chip.highlight {
+      border-color: rgba(99,179,255,.75);
+      background: rgba(99,179,255,.22);
+      box-shadow: 0 0 0 1px rgba(99,179,255,.18) inset;
+    }
+    .chip button.x {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(255,255,255,.85);
+      font-weight: 900;
+      padding: 0;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .chip button.x:hover { color: var(--danger); }
+
+    .ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      padding: 9px 12px;
+      border-radius: 999px;
+      background: rgba(18,27,47,.95);
+      border: 1px solid rgba(99,179,255,.55);
+      box-shadow: 0 14px 35px rgba(0,0,0,.35);
+      font-weight: 900;
+      font-size: 14px;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+    }
+    .btnbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 10px;
+      font-weight: 900;
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    .btn.primary {
+      border-color: rgba(37,99,235,.65);
+      background: rgba(37,99,235,.08);
+    }
+    .btn.danger {
+      border-color: rgba(220,38,38,.65);
+      background: rgba(220,38,38,.08);
+    }
+    .btn.wide { grid-column: 1 / -1; }
+
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .cat {
+      border: 1px dashed rgba(255,255,255,.16);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .cat .cat-title {
+      font-weight: 950;
+      margin-bottom: 8px;
+    }
+    .cat .chip-row { gap: 8px; }
+    .veg-cat .chip-row{
+      /* 蔬菜选项过多时，允许自动换行 */
+      display: flex;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.55);
+      display: none;
+      z-index: 10000;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: #111a2e;
+      border: 1px solid rgba(255,255,255,.15);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: 0 24px 70px rgba(0,0,0,.55);
+    }
+    .modal h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+      letter-spacing: .2px;
+    }
+    .modal .sub {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .modal .modal-chiplist {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px 0 12px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .modal .pick-chip {
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.06);
+      font-weight: 900;
+      cursor: pointer;
+      user-select: none;
+    }
+    .modal .pick-chip.active {
+      border-color: rgba(99,179,255,.7);
+      background: rgba(99,179,255,.18);
+    }
+    .modal .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding-top: 12px;
+    }
+    .modal .modal-actions .btn { padding: 12px 10px; border-radius: 14px; }
+  </style>
+</head>
+<body>
+    <div class="phone">
+      <div class="title panel header-panel" style="padding:12px 12px;">
+      一周三补营养食谱（1岁+）
+    </div>
+
+    <div class="panel">
+      <div class="section-label">一周日历（点击某天某餐切换展示）</div>
+      <div class="calendar" id="calendar"></div>
+    </div>
+
+    <div class="panel edit-panel">
+      <div class="current-edit" id="currentEdit">当前编辑</div>
+      <div class="section-label" style="margin-top:8px;">当前食谱（可删除）</div>
+      <div class="chip-wrap">
+        <div class="chip-row" id="mealChips"></div>
+      </div>
+    </div>
+
+    <div class="panel catalog-panel">
+      <div class="section-label">食材库（点击添加 / 拖拽替换/插入）</div>
+      <div class="catalog-grid" id="catalog"></div>
+    </div>
+
+    <div class="panel actions-panel" style="margin-bottom:0;">
+      <div class="btnbar">
+        <button class="btn primary" id="btnAuto">自动三补平衡</button>
+        <button class="btn danger" id="btnClear">清空本餐</button>
+        <button class="btn" id="btnSave">保存修改</button>
+        <button class="btn wide" id="btnInfo">提示：拖拽 chip 重排/替换；满员新增会弹窗；保存会持久化</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="餐已满，选择移除">
+      <h3>餐已满，选择移除</h3>
+      <p class="sub">点击要移除的食材 chip（一次删一个）。确认后将把新食材放到你拖拽的目标位置。</p>
+      <div class="modal-chiplist" id="modalChipList"></div>
+      <div class="modal-actions">
+        <button class="btn danger" id="modalCancel">取消</button>
+        <button class="btn primary" id="modalConfirm">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /********************
+     * 1) 数据（demo 可改）
+     ********************/
+    const STORAGE_KEY = "three_balance_demo_schedule_v1";
+
+    const dayKeys = ["周一","周二","周三","周四","周五","周六","周日"];
+    const mealKeys = ["早餐","午餐","晚餐"];
+
+    const catalogItems = [
+      // 补铁
+      { itemId:"beef", label:"牛肉", category:"补铁" },
+      { itemId:"pork", label:"猪肉", category:"补铁" },
+      { itemId:"lamb", label:"羊肉", category:"补铁" },
+      { itemId:"chicken_liver", label:"鸡肝", category:"补铁" },
+
+      // 补钙
+      { itemId:"tofu", label:"豆腐", category:"补钙" },
+      { itemId:"cheese", label:"奶酪", category:"补钙" },
+      { itemId:"shrimp_skin", label:"虾皮", category:"补钙" },
+      { itemId:"milk", label:"牛奶", category:"补钙" },
+
+      // 补脑
+      { itemId:"salmon", label:"三文鱼", category:"补脑" },
+      { itemId:"cod", label:"鳕鱼", category:"补脑" },
+      { itemId:"egg", label:"鸡蛋", category:"补脑" },
+
+      // 蔬菜（演示：这里不参与三补平衡的类别判断）
+      { itemId:"spinach", label:"菠菜", category:"蔬菜" },
+      { itemId:"bokchoy", label:"油菜", category:"蔬菜" },
+      { itemId:"carrot", label:"胡萝卜", category:"蔬菜" },
+      { itemId:"zucchini", label:"西葫芦", category:"蔬菜" },
+      { itemId:"pumpkin", label:"南瓜", category:"蔬菜" },
+      { itemId:"broccoli", label:"西兰花", category:"蔬菜" },
+      { itemId:"peas", label:"番茄", category:"蔬菜" },
+      { itemId:"soup_seaweed", label:"紫菜汤", category:"蔬菜" },
+      { itemId:"soup_winter_melon", label:"冬瓜汤", category:"蔬菜" },
+      { itemId:"soup_tomato", label:"番茄汤", category:"蔬菜" },
+      { itemId:"yogurt", label:"酸奶", category:"蔬菜" },
+      { itemId:"berries", label:"蓝莓", category:"蔬菜" },
+      { itemId:"apple", label:"苹果", category:"蔬菜" },
+      { itemId:"banana", label:"香蕉", category:"蔬菜" },
+      { itemId:"pear", label:"梨", category:"蔬菜" },
+      { itemId:"strawberry", label:"草莓", category:"蔬菜" },
+
+      // 主食
+      { itemId:"rice", label:"米饭", category:"主食" },
+      { itemId:"noodle", label:"面条", category:"主食" },
+      { itemId:"millet", label:"小米", category:"主食" },
+      { itemId:"oat", label:"燕麦", category:"主食" },
+      { itemId:"sweet_potato", label:"红薯", category:"主食" },
+      { itemId:"porridge", label:"小米粥", category:"主食" },
+      { itemId:"bread", label:"面包", category:"主食" },
+      { itemId:"walnut_flour", label:"核桃粉", category:"补脑" } /* 用于让 demo 的“补脑”有更多选择 */
+    ];
+
+    const catalogById = Object.fromEntries(catalogItems.map(x => [x.itemId, x]));
+
+    // 初始一周三餐（可改）
+    function getDefaultSchedule(){
+      const schedule = Array.from({ length: 7 }, () => ({ 早餐: [], 午餐: [], 晚餐: [] }));
+
+      // 周一
+      schedule[0]["早餐"] = ["milk","egg","bread","banana","walnut_flour"].filter(Boolean);
+      schedule[0]["午餐"] = ["beef","broccoli","carrot","rice","soup_tomato"].filter(Boolean);
+      schedule[0]["晚餐"] = ["cod","pumpkin","spinach","porridge","apple"].filter(Boolean);
+
+      // 周二
+      schedule[1]["早餐"] = ["yogurt","oat","berries","egg","bread"].filter(Boolean);
+      schedule[1]["午餐"] = ["pork","bokchoy","sweet_potato","rice","soup_winter_melon"].filter(Boolean);
+      schedule[1]["晚餐"] = ["shrimp_skin","tofu","zucchini","noodle","pear"].filter(Boolean);
+
+      // 周三（默认选中：午餐）
+      schedule[2]["早餐"] = ["porridge","egg","cheese","apple","shrimp_skin"].filter(Boolean);
+      schedule[2]["午餐"] = ["chicken_liver","broccoli","pumpkin","rice","soup_seaweed"].filter(Boolean);
+      schedule[2]["晚餐"] = ["salmon","spinach","sweet_potato","noodle","banana"].filter(Boolean);
+
+      // 周四
+      schedule[3]["早餐"] = ["milk","oat","strawberry","egg","bread"].filter(Boolean);
+      schedule[3]["午餐"] = ["beef","bokchoy","carrot","rice","soup_tomato"].filter(Boolean);
+      schedule[3]["晚餐"] = ["tofu","shrimp_skin","zucchini","porridge","apple"].filter(Boolean);
+
+      // 周五
+      schedule[4]["早餐"] = ["yogurt","bread","banana","egg","milk"].filter(Boolean);
+      schedule[4]["午餐"] = ["pork","broccoli","sweet_potato","rice","soup_seaweed"].filter(Boolean);
+      schedule[4]["晚餐"] = ["cod","pumpkin","spinach","noodle","pear"].filter(Boolean);
+
+      // 周六
+      schedule[5]["早餐"] = ["porridge","egg","cheese","berries","shrimp_skin"].filter(Boolean);
+      schedule[5]["午餐"] = ["chicken_liver","bokchoy","sweet_potato","rice","soup_winter_melon"].filter(Boolean);
+      schedule[5]["晚餐"] = ["salmon","carrot","spinach","noodle","apple"].filter(Boolean);
+
+      // 周日
+      schedule[6]["早餐"] = ["milk","oat","strawberry","egg","bread"].filter(Boolean);
+      schedule[6]["午餐"] = ["beef","broccoli","pumpkin","rice","soup_winter_melon"].filter(Boolean);
+      schedule[6]["晚餐"] = ["shrimp_skin","tofu","bokchoy","porridge","banana"].filter(Boolean);
+
+      // 过滤掉不存在于 catalog 的 itemId（防止 demo 数据不一致）
+      for (let d = 0; d < 7; d++){
+        for (const m of mealKeys){
+          schedule[d][m] = (schedule[d][m] || []).filter(id => !!catalogById[id]);
+        }
+      }
+      return schedule;
+    }
+
+    let schedule = getDefaultSchedule();
+
+    function loadScheduleFromStorage(){
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || parsed.length !== 7) return false;
+        for (let d = 0; d < 7; d++){
+          for (const m of mealKeys){
+            if (!Array.isArray(parsed[d][m])) return false;
+            parsed[d][m] = parsed[d][m].filter(id => !!catalogById[id]);
+            if (parsed[d][m].length > 8) parsed[d][m] = parsed[d][m].slice(0, 8);
+          }
+        }
+        schedule = parsed;
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function persistSchedule(){
+      // schedule 结构简单：直接存入 localStorage
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(schedule));
+    }
+
+    // 三补“代表食材”（演示映射）
+    const representativeByCategory = {
+      "补铁": ["beef","pork","lamb","chicken_liver"],
+      "补钙": ["tofu","cheese","shrimp_skin","milk"],
+      "补脑": ["salmon","cod","egg","walnut_flour"]
+    };
+
+    function pickFoodNotInMeal(category, mealItems){
+      const pool = representativeByCategory[category] || [];
+      for (const id of pool){
+        if (!mealItems.includes(id) && !!catalogById[id]) return id;
+      }
+      return null;
+    }
+
+    /********************
+     * 2) UI 状态
+     ********************/
+    const maxPerMeal = 8;
+
+    let selectedDayIndex = 2; // 周三
+    let selectedMealKey = "午餐"; // 午餐
+
+    // 拖拽状态
+    let dragState = null;
+    let ghostEl = null;
+
+    // modal pending
+    let modalPending = null; // { itemId, insertionIndex, defaultRemoveIndex, onAfterConfirm? }
+    let modalSelectedRemoveIndex = null;
+
+    /********************
+     * 3) 工具函数
+     ********************/
+    function getCurrentMealItems(){
+      return schedule[selectedDayIndex][selectedMealKey];
+    }
+
+    function setCurrentMealItems(newArr){
+      schedule[selectedDayIndex][selectedMealKey] = newArr;
+      renderMealChips();
+    }
+
+    function showToast(msg){
+      const el = document.createElement("div");
+      el.textContent = msg;
+      el.style.position = "fixed";
+      el.style.left = "50%";
+      el.style.bottom = "22px";
+      el.style.transform = "translateX(-50%)";
+      el.style.background = "rgba(18,27,47,.95)";
+      el.style.border = "1px solid rgba(255,255,255,.15)";
+      el.style.padding = "10px 14px";
+      el.style.borderRadius = "14px";
+      el.style.fontWeight = "900";
+      el.style.zIndex = 20000;
+      el.style.color = "rgba(255,255,255,.92)";
+      el.style.maxWidth = "90vw";
+      document.body.appendChild(el);
+      setTimeout(()=> el.remove(), 1400);
+    }
+
+    function renderCalendar(){
+      const calendarEl = document.getElementById("calendar");
+      calendarEl.innerHTML = "";
+
+      dayKeys.forEach((dayLabel, dayIndex) => {
+        const group = document.createElement("div");
+        const isDay = dayIndex === selectedDayIndex;
+        group.className = "day-group" + (isDay ? " active" : "");
+
+        const dayName = document.createElement("div");
+        dayName.className = "day-name";
+        dayName.innerHTML = `
+          <span>${dayLabel}</span>
+          ${isDay ? `<span class="current">当前日</span>` : ``}
+        `;
+        dayName.addEventListener("click", () => {
+          selectedDayIndex = dayIndex;
+          // 保持当前餐种类不变，只切换天
+          document.getElementById("currentEdit").textContent =
+            `当前编辑：${dayLabel} · ${selectedMealKey}`;
+          renderMealChips();
+          renderCalendar();
+        });
+        group.appendChild(dayName);
+
+        // 仅为当前选中的这一天展示三餐列表及食物概要
+        if (isDay){
+          const mealsBox = document.createElement("div");
+          mealsBox.className = "day-meals";
+
+          mealKeys.forEach(mealKey => {
+            const row = document.createElement("div");
+            row.className = "day-meal" + (mealKey === selectedMealKey ? " active" : "");
+
+            const title = document.createElement("span");
+            title.className = "day-meal-title";
+            title.textContent = mealKey;
+
+            const summary = document.createElement("span");
+            summary.className = "day-meal-summary";
+
+            const items = schedule[dayIndex][mealKey] || [];
+            if (items.length === 0){
+              summary.textContent = "暂无食材";
+            } else {
+              const labels = items
+                .map(id => catalogById[id]?.label || id)
+                .slice(0, 5);
+              const more = items.length > 5 ? "…" : "";
+              summary.textContent = labels.join("、") + more;
+            }
+
+            row.appendChild(title);
+            row.appendChild(summary);
+
+            row.addEventListener("click", () => {
+              selectedDayIndex = dayIndex;
+              selectedMealKey = mealKey;
+              document.getElementById("currentEdit").textContent =
+                `当前编辑：${dayLabel} · ${mealKey}`;
+              renderMealChips();
+              renderCalendar();
+              // 点击某餐后自动滚动到编辑区域
+              const editEl = document.getElementById("currentEdit");
+              if (editEl && typeof editEl.scrollIntoView === "function"){
+                editEl.scrollIntoView({ behavior: "smooth", block: "start" });
+              }
+            });
+
+            mealsBox.appendChild(row);
+          });
+
+          group.appendChild(mealsBox);
+        }
+
+        calendarEl.appendChild(group);
+      });
+    }
+
+    function renderMealChips(){
+      const wrap = document.getElementById("mealChips");
+      wrap.innerHTML = "";
+
+      const items = getCurrentMealItems();
+      items.forEach((itemId, index) => {
+        const item = catalogById[itemId] || { label:itemId, category:"" };
+
+        const chip = document.createElement("div");
+        chip.className = "chip meal-chip";
+        chip.dataset.sourceType = "meal";
+        chip.dataset.itemId = itemId;
+        chip.dataset.sourceIndex = String(index);
+        chip.title = "拖拽可重排/交换，点击 × 删除";
+
+        const label = document.createElement("span");
+        label.textContent = item.label;
+
+        const xBtn = document.createElement("button");
+        xBtn.className = "x";
+        xBtn.textContent = "×";
+        xBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          removeMealItemAt(index);
+        });
+
+        chip.appendChild(label);
+        chip.appendChild(xBtn);
+
+        chip.addEventListener("pointerdown", (e) => {
+          // 禁止从删除按钮触发
+          if (e.target && e.target.classList && e.target.classList.contains("x")) return;
+          startDragFromMeal(e, index, itemId, chip);
+        });
+
+        wrap.appendChild(chip);
+      });
+    }
+
+    function renderCatalog(){
+      const catalogEl = document.getElementById("catalog");
+      catalogEl.innerHTML = "";
+
+      const cats = ["补铁","补钙","补脑","蔬菜","主食"];
+      const groups = Object.fromEntries(cats.map(c => [c, []]));
+      for (const it of catalogItems){
+        if (groups[it.category]) groups[it.category].push(it);
+      }
+
+      cats.forEach(cat => {
+        const arr = groups[cat] || [];
+        if (arr.length === 0) return;
+
+        const box = document.createElement("div");
+        box.className = "cat" + (cat === "蔬菜" ? " veg-cat" : "");
+
+        const title = document.createElement("div");
+        title.className = "cat-title";
+        title.textContent = cat;
+        box.appendChild(title);
+
+        const wrap = document.createElement("div");
+        wrap.className = "chip-row";
+
+        arr.forEach(it => {
+          const chip = document.createElement("div");
+          chip.className = "chip catalog-chip";
+          chip.dataset.sourceType = "catalog";
+          chip.dataset.itemId = it.itemId;
+          chip.dataset.category = it.category;
+          chip.title = "点击添加 / 拖拽替换/插入";
+
+          const label = document.createElement("span");
+          label.textContent = it.label;
+          chip.appendChild(label);
+
+          chip.addEventListener("click", () => addFromCatalogClick(it.itemId));
+          chip.addEventListener("pointerdown", (e) => {
+            startDragFromCatalog(e, it.itemId, chip, it.category);
+          });
+
+          wrap.appendChild(chip);
+        });
+
+        box.appendChild(wrap);
+        catalogEl.appendChild(box);
+      });
+    }
+
+    function removeMealItemAt(index){
+      const items = getCurrentMealItems().slice();
+      if (index < 0 || index >= items.length) return;
+      items.splice(index, 1);
+      setCurrentMealItems(items);
+    }
+
+    /********************
+     * 4) 拖拽实现（pointer）
+     ********************/
+    function startDragFromCatalog(e, itemId, chipEl, category){
+      e.preventDefault();
+      const label = catalogById[itemId]?.label || itemId;
+
+      chipEl.setPointerCapture?.(e.pointerId);
+
+      dragState = {
+        sourceType: "catalog",
+        itemId,
+        category,
+        mealSourceIndex: null,
+        originRect: chipEl.getBoundingClientRect()
+      };
+
+      chipEl.classList.add("dragging");
+      createGhost(e.clientX, e.clientY, label);
+      attachGlobalDragHandlers();
+    }
+
+    function startDragFromMeal(e, sourceIndex, itemId, chipEl){
+      e.preventDefault();
+      const label = catalogById[itemId]?.label || itemId;
+
+      chipEl.setPointerCapture?.(e.pointerId);
+
+      dragState = {
+        sourceType: "meal",
+        itemId,
+        category: catalogById[itemId]?.category || "",
+        mealSourceIndex: sourceIndex,
+        originRect: chipEl.getBoundingClientRect()
+      };
+
+      chipEl.classList.add("dragging");
+      createGhost(e.clientX, e.clientY, label);
+      attachGlobalDragHandlers();
+    }
+
+    function createGhost(x, y, label){
+      ghostEl?.remove();
+      ghostEl = document.createElement("div");
+      ghostEl.className = "ghost";
+      ghostEl.textContent = label;
+      document.body.appendChild(ghostEl);
+      moveGhost(x, y);
+    }
+
+    function moveGhost(x, y){
+      if (!ghostEl) return;
+      ghostEl.style.left = x + "px";
+      ghostEl.style.top = y + "px";
+    }
+
+    function attachGlobalDragHandlers(){
+      window.addEventListener("pointermove", onPointerMove, { passive:false });
+      window.addEventListener("pointerup", onPointerUp, { passive:false });
+      window.addEventListener("pointercancel", onPointerCancel, { passive:false });
+    }
+
+    function cleanupDragHandlers(){
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
+    }
+
+    function onPointerMove(e){
+      if (!dragState) return;
+      e.preventDefault();
+      moveGhost(e.clientX, e.clientY);
+    }
+
+    function onPointerCancel(){
+      endDrag();
+    }
+
+    function endDrag(){
+      ghostEl?.remove();
+      ghostEl = null;
+      document.querySelectorAll(".chip.dragging").forEach(el => el.classList.remove("dragging"));
+      dragState = null;
+      cleanupDragHandlers();
+    }
+
+    function highlightDefaultRemove(index){
+      document.querySelectorAll("#mealChips .chip.meal-chip").forEach((el, idx) => {
+        if (idx === index) el.classList.add("highlight");
+      });
+    }
+
+    function onPointerUp(e){
+      if (!dragState) return;
+      e.preventDefault();
+
+      const items = getCurrentMealItems();
+      const mealChipWrap = document.getElementById("mealChips");
+      const chipEls = Array.from(mealChipWrap.querySelectorAll(".chip.meal-chip"));
+
+      // 命中判定：onChip vs betweenOrList
+      let targetType = "betweenOrList";
+      let targetIndex = -1;
+      let insertionIndex = -1; // 0..chipCount
+
+      const chipRects = chipEls.map((el, i) => ({ el, i, rect: el.getBoundingClientRect() }));
+      const hitMargin = 10;
+
+      const hit = chipRects
+        .filter(x => (
+          e.clientX >= x.rect.left - hitMargin &&
+          e.clientX <= x.rect.right + hitMargin &&
+          e.clientY >= x.rect.top - hitMargin &&
+          e.clientY <= x.rect.bottom + hitMargin
+        ))
+        .sort((a,b) => Math.abs((a.rect.left+a.rect.right)/2 - e.clientX) - Math.abs((b.rect.left+b.rect.right)/2 - e.clientX))[0];
+
+      if (hit){
+        targetType = "onChip";
+        targetIndex = hit.i;
+      } else {
+        const centers = chipRects.map(x => (x.rect.left + x.rect.right)/2);
+        insertionIndex = centers.filter(cx => cx < e.clientX).length;
+      }
+
+      // 1) 从 meal 拖拽（重排/交换）
+      if (dragState.sourceType === "meal"){
+        const sourceIndex = dragState.mealSourceIndex;
+        if (sourceIndex == null) return endDrag();
+        if (items.length === 0) return endDrag();
+
+        if (targetType === "onChip" && targetIndex >= 0){
+          if (targetIndex === sourceIndex) return endDrag();
+          const next = items.slice();
+          const tmp = next[sourceIndex];
+          next[sourceIndex] = next[targetIndex];
+          next[targetIndex] = tmp;
+          setCurrentMealItems(next);
+          return endDrag();
+        }
+
+        // betweenOrList：move
+        if (insertionIndex == null || insertionIndex < 0) return endDrag();
+
+        const next = items.slice();
+        const [moved] = next.splice(sourceIndex, 1);
+
+        // 目标插入索引需要根据移除源位置做调整
+        let adj = insertionIndex;
+        if (insertionIndex > sourceIndex) adj = insertionIndex - 1;
+        adj = Math.max(0, Math.min(adj, next.length));
+        next.splice(adj, 0, moved);
+        setCurrentMealItems(next);
+        return endDrag();
+      }
+
+      // 2) 从 catalog 拖拽（替换/插入/满员弹窗）
+      if (dragState.sourceType === "catalog"){
+        const itemId = dragState.itemId;
+        const alreadyIndex = items.indexOf(itemId); // 本餐是否已存在（用于不重复）
+
+        if (targetType === "onChip"){
+          if (targetIndex < 0) return endDrag();
+          if (alreadyIndex !== -1){
+            // 已存在：重排到目标位置，保证不出现重复
+            const next = items.slice();
+            next.splice(alreadyIndex, 1);
+            let adj = targetIndex;
+            if (alreadyIndex < targetIndex) adj = targetIndex - 1;
+            adj = Math.max(0, Math.min(adj, next.length));
+            next.splice(adj, 0, itemId);
+            setCurrentMealItems(next);
+          } else {
+            // 不存在：替换目标 chip（数量不变）
+            const next = items.slice();
+            next[targetIndex] = itemId;
+            setCurrentMealItems(next);
+          }
+          return endDrag();
+        }
+
+        // betweenOrList：插入/末尾；若需要新增且已满，弹窗选择移除
+        if (insertionIndex == null || insertionIndex < 0) return endDrag();
+
+        if (alreadyIndex !== -1){
+          // 已存在：移动到 insertionIndex
+          const next = items.slice();
+          const [moved] = next.splice(alreadyIndex, 1);
+          let adj = insertionIndex;
+          if (alreadyIndex < insertionIndex) adj = insertionIndex - 1;
+          adj = Math.max(0, Math.min(adj, next.length));
+          next.splice(adj, 0, moved);
+          setCurrentMealItems(next);
+          return endDrag();
+        }
+
+        // itemId 不存在（即是“新增”）
+        if (items.length < maxPerMeal){
+          const next = items.slice();
+          const ins = Math.max(0, Math.min(insertionIndex, next.length));
+          next.splice(ins, 0, itemId);
+          setCurrentMealItems(next);
+          return endDrag();
+        }
+
+        // 满员：阻止直接插入 => 弹窗选择移除
+        if (items.length === maxPerMeal){
+          openFullModalForInsertion(itemId, insertionIndex);
+          return; // modal 会在 confirm/cancel 后收尾
+        }
+      }
+
+      endDrag();
+    }
+
+    /********************
+     * 5) 弹窗：餐已满，选择移除
+     ********************/
+    function closeModal(){
+      const backdrop = document.getElementById("modalBackdrop");
+      backdrop.style.display = "none";
+      backdrop.setAttribute("aria-hidden", "true");
+      modalPending = null;
+      modalSelectedRemoveIndex = null;
+      document.querySelectorAll("#mealChips .chip.meal-chip.highlight").forEach(el => el.classList.remove("highlight"));
+    }
+
+    function openFullModalForInsertion(itemId, insertionIndex){
+      const mealItems = getCurrentMealItems();
+      const defaultRemoveIndex = (insertionIndex === maxPerMeal) ? (maxPerMeal - 1) : insertionIndex; // 右边那个 chip
+
+      modalPending = {
+        itemId,
+        insertionIndex,
+        defaultRemoveIndex
+      };
+      modalSelectedRemoveIndex = defaultRemoveIndex;
+
+      const modalChipList = document.getElementById("modalChipList");
+      modalChipList.innerHTML = "";
+
+      mealItems.forEach((id, idx) => {
+        const chip = document.createElement("div");
+        chip.className = "pick-chip" + (idx === defaultRemoveIndex ? " active" : "");
+        chip.textContent = catalogById[id]?.label || id;
+        chip.addEventListener("click", () => {
+          modalSelectedRemoveIndex = idx;
+          Array.from(modalChipList.querySelectorAll(".pick-chip")).forEach(el => el.classList.remove("active"));
+          chip.classList.add("active");
+        });
+        modalChipList.appendChild(chip);
+      });
+
+      document.getElementById("modalBackdrop").style.display = "flex";
+      document.getElementById("modalBackdrop").setAttribute("aria-hidden", "false");
+
+      highlightDefaultRemove(defaultRemoveIndex);
+
+      // 结束拖拽态，避免 ghost 残留
+      endDrag();
+    }
+
+    document.getElementById("modalCancel").addEventListener("click", () => {
+      closeModal();
+    });
+
+    document.getElementById("modalConfirm").addEventListener("click", () => {
+      if (!modalPending) return;
+      const { itemId, insertionIndex, onAfterConfirm } = modalPending;
+      const removeIndex = modalSelectedRemoveIndex;
+
+      const next = getCurrentMealItems().slice();
+      if (removeIndex < 0 || removeIndex >= next.length){
+        closeModal();
+        return;
+      }
+
+      next.splice(removeIndex, 1); // 变 7
+
+      // 删除位置在插入前，则插入索引需 -1
+      let adjInsertionIndex = insertionIndex;
+      if (removeIndex < insertionIndex) adjInsertionIndex = insertionIndex - 1;
+      adjInsertionIndex = Math.max(0, Math.min(adjInsertionIndex, next.length));
+
+      // 插入到目标位置
+      next.splice(adjInsertionIndex, 0, itemId);
+      setCurrentMealItems(next);
+
+      const cb = (typeof onAfterConfirm === "function") ? onAfterConfirm : null;
+      closeModal();
+      if (cb) cb();
+    });
+
+    /********************
+     * 6) 点击添加（食材库）
+     ********************/
+    function addFromCatalogClick(itemId){
+      const items = getCurrentMealItems().slice();
+
+      // 同一餐不重复（跨餐/跨天允许重复）
+      if (items.includes(itemId)){
+        showToast("该食材已在本餐中（不重复）");
+        return;
+      }
+
+      if (items.length < maxPerMeal){
+        items.push(itemId);
+        setCurrentMealItems(items);
+        return;
+      }
+
+      // 满员：弹窗（点击添加语义=追加 => insertionIndex = 8）
+      if (items.length === maxPerMeal){
+        openFullModalForInsertion(itemId, maxPerMeal);
+      }
+    }
+
+    /********************
+     * 7) 自动三补平衡（按钮）
+     *  - 补最高缺口
+     *  - 满员时：一次删一个，删完后自动加到末尾
+     *  - 并列最高缺口：补的顺序随机
+     *  - 取消：停止本次自动三补
+     ********************/
+    function autoThreeBalance(){
+      const items = getCurrentMealItems();
+      const categories = ["补铁","补钙","补脑"];
+
+      const hasCategory = {};
+      categories.forEach(cat => {
+        hasCategory[cat] = items.some(id => catalogById[id]?.category === cat);
+      });
+
+      const missing = categories.filter(cat => !hasCategory[cat]);
+      if (missing.length === 0){
+        showToast("三补已齐，已无需补充");
+        return;
+      }
+
+      // 并列缺口：随机补顺序
+      const order = missing.slice();
+      for (let i = order.length - 1; i > 0; i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+
+      let step = 0;
+
+      const tryNext = () => {
+        if (step >= order.length) return;
+        const cat = order[step++];
+
+        const mealNow = getCurrentMealItems();
+        if (mealNow.some(id => catalogById[id]?.category === cat)){
+          tryNext();
+          return;
+        }
+
+        let itemId = pickFoodNotInMeal(cat, mealNow);
+        if (!itemId){
+          tryNext();
+          return;
+        }
+        if (mealNow.includes(itemId)){
+          tryNext();
+          return;
+        }
+
+        // 自动添加到末尾；若满员则弹窗（用户一次删一个）
+        if (mealNow.length < maxPerMeal){
+          const next = mealNow.slice();
+          next.push(itemId);
+          setCurrentMealItems(next);
+          tryNext();
+        } else {
+          // 满员新增：弹窗选择移除后，仍需继续补后续缺口
+          // 为了保持“纯前端 demo 简洁”，这里用一个临时队列：用户确认后把 itemId 插入，再继续 tryNext
+          openFullModalForInsertionWithAfterAdd(itemId, maxPerMeal, () => tryNext());
+        }
+      };
+
+      tryNext();
+    }
+
+    // 扩展 modal：在 confirm 后插入并回调继续
+    function openFullModalForInsertionWithAfterAdd(itemId, insertionIndex, onAfterConfirm){
+      const mealItems = getCurrentMealItems();
+      const defaultRemoveIndex = (insertionIndex === maxPerMeal) ? (maxPerMeal - 1) : insertionIndex;
+
+      modalPending = {
+        itemId,
+        insertionIndex,
+        defaultRemoveIndex,
+        onAfterConfirm
+      };
+      modalSelectedRemoveIndex = defaultRemoveIndex;
+
+      const modalChipList = document.getElementById("modalChipList");
+      modalChipList.innerHTML = "";
+
+      mealItems.forEach((id, idx) => {
+        const chip = document.createElement("div");
+        chip.className = "pick-chip" + (idx === defaultRemoveIndex ? " active" : "");
+        chip.textContent = catalogById[id]?.label || id;
+        chip.addEventListener("click", () => {
+          modalSelectedRemoveIndex = idx;
+          Array.from(modalChipList.querySelectorAll(".pick-chip")).forEach(el => el.classList.remove("active"));
+          chip.classList.add("active");
+        });
+        modalChipList.appendChild(chip);
+      });
+
+      document.getElementById("modalBackdrop").style.display = "flex";
+      document.getElementById("modalBackdrop").setAttribute("aria-hidden", "false");
+      highlightDefaultRemove(defaultRemoveIndex);
+      endDrag();
+    }
+
+    /********************
+     * 8) 按钮绑定 + 初始化
+     ********************/
+    document.getElementById("btnAuto").addEventListener("click", autoThreeBalance);
+
+    document.getElementById("btnClear").addEventListener("click", () => {
+      setCurrentMealItems([]);
+      showToast("已清空本餐（当前保存需点击“保存修改”）");
+    });
+
+    document.getElementById("btnSave").addEventListener("click", () => {
+      persistSchedule();
+      showToast("已保存修改（刷新后仍在）");
+    });
+
+    document.getElementById("btnInfo").addEventListener("click", () => {
+      showToast("点击某日某餐：切换展示；删/加/拖拽：修改当前餐；保存修改：持久化到本地");
+    });
+
+    function init(){
+      // 从本地恢复（纯前端）
+      loadScheduleFromStorage();
+
+      document.getElementById("currentEdit").textContent =
+        `当前编辑：${dayKeys[selectedDayIndex]} · ${selectedMealKey}`;
+
+      renderCalendar();
+      renderMealChips();
+      renderCatalog();
+    }
+
+    init();
+  </script>
+</body>
+</html>
